@@ -47,7 +47,12 @@
     },
     {
       "source": "/main-grades",
-      "destination": "/products/#main-grades",
+      "destination": "/products/main-grades/",
+      "permanent": true
+    },
+    {
+      "source": "/main-grades/",
+      "destination": "/products/main-grades/",
       "permanent": true
     },
     {
