@@ -4231,6 +4231,24 @@ p.am-about-block__signature{
 	color: #A8D5BC;
 }
 .am-cv-upload__name.is-error{ color: #ffb4a8; }
+.am-cv-upload__remove{
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	margin-left: -8px;
+	padding: 0;
+	border: none;
+	border-radius: 50%;
+	background: rgba(255,255,255,0.1);
+	color: var(--offwhite);
+	cursor: pointer;
+	transition: background 0.2s ease;
+}
+.am-cv-upload__remove:hover,
+.am-cv-upload__remove:focus-visible{ background: rgba(255,255,255,0.22); outline: none; }
+.am-cv-upload__remove[hidden]{ display: none; }
 
 .am-contact-card__footer{
 	margin-top: 32px;

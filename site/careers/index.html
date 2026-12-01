@@ -258,6 +258,7 @@
 					<input type="file" id="am-cv" name="cv" class="am-cv-upload__input" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
 					<label for="am-cv" class="am-cv-upload__btn"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>Attach CV</label>
 					<span class="am-cv-upload__name" aria-live="polite">PDF, DOC or DOCX, up to 3 MB</span>
+					<button type="button" class="am-cv-upload__remove" aria-label="Remove attached CV" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg></button>
 				</div>
 
 				<div class="am-contact-card__footer">
@@ -331,8 +332,9 @@
 <script src="/assets/js/main.js"></script>
 <script>(function(){var f=document.querySelector('.am-careers-apply form'),i=f&&f.querySelector('#am-cv'),n=f&&f.querySelector('.am-cv-upload__name');if(!i)return;var hint=n.textContent,MAX=3*1024*1024;
 function ok(file){return /\.(pdf|docx?)$/i.test(file.name)}
-function show(msg,err){n.textContent=msg;n.classList.toggle('is-error',!!err)}
-i.addEventListener('change',function(){var file=i.files[0];if(!file){show(hint);return}if(!ok(file)){i.value='';show('Please choose a PDF, DOC or DOCX file.',1);return}if(file.size>MAX){i.value='';show('That file is over 3 MB. Please attach a smaller CV.',1);return}show(file.name)});
+var x=f.querySelector('.am-cv-upload__remove');function show(msg,err,has){n.textContent=msg;n.classList.toggle('is-error',!!err);x.hidden=!has}
+x.addEventListener('click',function(){i.value='';show(hint);i.focus()});
+i.addEventListener('change',function(){var file=i.files[0];if(!file){show(hint);return}if(!ok(file)){i.value='';show('Please choose a PDF, DOC or DOCX file.',1);return}if(file.size>MAX){i.value='';show('That file is over 3 MB. Please attach a smaller CV.',1);return}show(file.name,0,1)});
 f.addEventListener('submit',function(e){var file=i.files[0];if(!file)return;e.preventDefault();var btn=f.querySelector('.am-contact-submit');if(btn)btn.disabled=true;var r=new FileReader();r.onload=function(){var d=String(r.result),b64=d.slice(d.indexOf(',')+1).replace(/\+/g,'-').replace(/\//g,'_');[['_cv_name',file.name],['_cv_data',b64]].forEach(function(p){var h=document.createElement('input');h.type='hidden';h.name=p[0];h.value=p[1];f.appendChild(h)});i.removeAttribute('name');HTMLFormElement.prototype.submit.call(f)};r.onerror=function(){if(btn)btn.disabled=false;show('Could not read that file. Please try again.',1)};r.readAsDataURL(file)})})();</script>
 <script>if(/[?&]sent=1/.test(location.search)){var b=document.createElement("div");b.setAttribute("role","status");b.style.cssText="position:fixed;top:0;left:0;right:0;z-index:99999;background:#0a7d4f;color:#fff;padding:14px 20px;text-align:center;font:600 15px Inter,sans-serif";b.textContent="Thank you - your message has been sent. Our team will be in touch shortly.";document.body.appendChild(b);setTimeout(function(){b.remove()},8000)}</script></body>
 </html>
