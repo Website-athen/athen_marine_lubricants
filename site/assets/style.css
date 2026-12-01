@@ -1045,6 +1045,17 @@ section{ position: relative; }
 	margin-top: 12px;
 }
 
+.am-products__catalogue{
+	display: inline-block;
+	font-weight: 700;
+	color: var(--pine);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	white-space: nowrap;
+}
+.am-products__catalogue::after{ content: " \2193"; }
+.am-products__catalogue:hover{ color: var(--accent); }
+
 .am-products__link{
 	font-family: var(--font-head);
 	font-weight: 700;
