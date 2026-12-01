@@ -3,7 +3,7 @@
 //   RESEND_API_KEY  required
 //   FORM_TO         optional, default support@athenmarine.com (all forms except careers)
 //   CAREERS_TO      optional, default hr@athenmarine.com (careers applications, with the CV attached)
-//   FORM_FROM       optional, default "Athen Marine Website <onboarding@resend.dev>" (verify athenmarine.com in Resend to send from your own domain)
+//   FORM_FROM       optional, default "Athen Marine Website <website@athenmarine.com>" (athenmarine.com is verified in Resend)
 const TITLES = {
   'request-quote': 'New Quote Request',
   contact: 'New Contact Enquiry',
@@ -44,7 +44,7 @@ module.exports = async (req, res) => {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: process.env.FORM_FROM || 'Athen Marine Website <onboarding@resend.dev>',
+      from: process.env.FORM_FROM || 'Athen Marine Website <website@athenmarine.com>',
       to: [inbox],
       subject: `${TITLES[form] || 'New Website Enquiry'} - Athen Marine`,
       reply_to: /^[^@\s]+@[^@\s]+$/.test(email) ? email : undefined,
