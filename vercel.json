@@ -41,6 +41,11 @@
       "permanent": true
     },
     {
+      "source": "/request-a-quote/",
+      "destination": "/request-quote/",
+      "permanent": true
+    },
+    {
       "source": "/product-catalog-3",
       "destination": "/product-catalog/",
       "permanent": true
