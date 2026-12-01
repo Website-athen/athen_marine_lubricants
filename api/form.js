@@ -1,8 +1,7 @@
 // Receives the website forms (quote, contact, careers, partner) and emails them via Resend.
 // Env vars (Vercel > Project > Settings > Environment Variables):
 //   RESEND_API_KEY  required
-//   FORM_TO         optional, default support@athenmarine.com (all forms except careers)
-//   CAREERS_TO      optional, default hr@athenmarine.com (careers applications, with the CV attached)
+//   FORM_TO         optional, default support@athenmarine.com
 //   FORM_FROM       optional, default "Athen Marine Website <website@athenmarine.com>" (athenmarine.com is verified in Resend)
 const TITLES = {
   'request-quote': 'New Quote Request',
@@ -20,6 +19,7 @@ module.exports = async (req, res) => {
   const fields = Object.entries(body).filter(([k, v]) => !k.startsWith('_') && !/nonce$/i.test(k) && v !== '');
   const email = String(body.email || '');
   const isCareers = form === 'careers';
+  // Careers applications go to HR (env CAREERS_TO overrides); every other form goes to FORM_TO.
   const inbox = isCareers ? (process.env.CAREERS_TO || 'hr@athenmarine.com') : (process.env.FORM_TO || 'support@athenmarine.com');
 
   // Careers CV: sent by the page as base64url text in _cv_data, with its file name in _cv_name.
