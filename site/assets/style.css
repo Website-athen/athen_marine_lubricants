@@ -6443,11 +6443,38 @@ main [id]{ scroll-margin-top: 120px; }
 @media (max-width:900px){ .am-sub-hero{ padding:64px 32px 48px; } .am-sub-points,.am-sub-hub{ padding:48px 32px; } }
 @media (max-width:640px){ .am-sub-hero{ padding:48px 22px 40px; } .am-sub-points,.am-sub-hub{ padding:40px 22px; } .am-sub-hero__sub{ font-size:16px; } }
 
-/* Mobile hero fixes: show the whole About photo, and keep text readable over photo heroes */
+/* Mobile: never crop photos. Every image shows the whole picture at its own shape. */
 @media (max-width: 768px){
+	/* About hero */
 	.am-about-hero{ height: auto; aspect-ratio: 1983 / 793; }
-	.am-svc-hero__photo::after,
-	.am-prod-hero__photo::after{
-		background: linear-gradient(180deg, rgba(13,13,13,0.78) 0%, rgba(13,13,13,0.62) 55%, rgba(13,13,13,0.72) 100%);
+
+	/* Home hero slider photo */
+	.am-hero__photo-wedge{ height: auto; }
+	.am-hero__photo-wedge img{ height: auto; object-fit: contain; }
+
+	/* Services, Products, Delivery and blog post heroes: photo on top, text below it */
+	.am-svc-hero, .am-prod-hero, .am-dlv-hero, .am-post-hero{
+		height: auto; min-height: 0; display: flex; flex-direction: column;
 	}
+	.am-svc-hero__photo, .am-prod-hero__photo, .am-dlv-hero__photo{
+		position: relative; inset: auto; order: -1; flex: none;
+	}
+	.am-svc-hero__photo-img, .am-prod-hero__photo-img, .am-dlv-hero__photo-img,
+	.am-post-hero__img{
+		position: static; display: block; width: 100%; height: auto;
+		object-fit: contain; animation: none; transform: none;
+	}
+	.am-svc-hero__photo::after, .am-prod-hero__photo::after, .am-dlv-hero__photo::after,
+	.am-post-hero__overlay{ display: none; }
+	.am-dlv-hero__photo-img{ opacity: 1; }
+	.am-post-hero__content{ height: auto; }
+
+	/* Cards and thumbnails */
+	.am-about-block__image{ height: auto; }
+	.am-about-block__image img{ height: auto; }
+	.am-blog-card__image, .am-blog-featured__image{ height: auto; }
+	.am-blog-card__image img, .am-blog-featured__image img{ position: static; height: auto; }
+	.am-post-sidebar__thumb{ height: auto; }
+	.am-post-sidebar__thumb img{ height: auto; }
+	.am-board__photo{ aspect-ratio: auto; height: auto; }
 }
