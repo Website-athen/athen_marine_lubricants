@@ -6478,3 +6478,11 @@ main [id]{ scroll-margin-top: 120px; }
 	.am-post-sidebar__thumb img{ height: auto; }
 	.am-board__photo{ aspect-ratio: auto; height: auto; }
 }
+
+/* Mobile header: small green tab behind the menu button, with a white menu icon */
+@media (max-width: 768px){
+	.am-nav::before{
+		clip-path: polygon(calc(100% - 84px) 0, 100% 0, 100% 100%, calc(100% - 118px) 100%);
+	}
+	.am-hamburger span{ background: #fff; height: 3px; border-radius: 2px; }
+}
