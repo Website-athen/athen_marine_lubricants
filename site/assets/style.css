@@ -6442,3 +6442,12 @@ main [id]{ scroll-margin-top: 120px; }
 .am-svc-card__links{ display:flex; gap:26px; flex-wrap:wrap; }
 @media (max-width:900px){ .am-sub-hero{ padding:64px 32px 48px; } .am-sub-points,.am-sub-hub{ padding:48px 32px; } }
 @media (max-width:640px){ .am-sub-hero{ padding:48px 22px 40px; } .am-sub-points,.am-sub-hub{ padding:40px 22px; } .am-sub-hero__sub{ font-size:16px; } }
+
+/* Mobile hero fixes: show the whole About photo, and keep text readable over photo heroes */
+@media (max-width: 768px){
+	.am-about-hero{ height: auto; aspect-ratio: 1983 / 793; }
+	.am-svc-hero__photo::after,
+	.am-prod-hero__photo::after{
+		background: linear-gradient(180deg, rgba(13,13,13,0.78) 0%, rgba(13,13,13,0.62) 55%, rgba(13,13,13,0.72) 100%);
+	}
+}
