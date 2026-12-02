@@ -598,8 +598,16 @@ section{ position: relative; }
 	background: var(--pine);
 }
 
+/* The diagonal follows the text column: --am-z2-text-x is where the text
+   starts (main.js measures it per slide; this is the CSS estimate), so the
+   gap to the text stays about half what it was. Slants a little more than
+   before (7.5% vs 6% of the width) to show more of the photo. */
+.am-hero--z2{
+	--am-z2-text-x: max(calc(100% - 756px), calc(52% + 104px));
+}
+
 .am-hero--z2 .am-hero__photo-wedge{
-	clip-path: polygon(0% 0%, 46% 0%, 52% 100%, 0% 100%);
+	clip-path: polygon(0% 0%, calc(var(--am-z2-text-x) - 7.5% - 24px) 0%, calc(var(--am-z2-text-x) - 24px) 100%, 0% 100%);
 }
 
 .am-hero--z2 .am-hero__content{
@@ -707,6 +715,7 @@ section{ position: relative; }
 	.am-hero__actions-row{ padding-left: 32px; padding-right: 32px; }
 	.am-hero--z4 .am-hero__content{ max-width: calc(46% + 8px); }
 	.am-hero--z3 .am-hero__content{ max-width: min(850px, calc(50% - 72px)); }
+	.am-hero--z2{ --am-z2-text-x: calc(52% + 72px); }
 	.am-hero__desc{ font-size: 15px; line-height: 1.5; }
 }
 
@@ -6581,3 +6590,7 @@ main [id]{ scroll-margin-top: 120px; }
 	.am-nav__links{ padding: 16px 24px 28px; }
 	.am-nav__links .am-nav__item > a{ padding: 22px 4px; }
 }
+
+/* Board bios: long bios show a short lead with a Read more toggle */
+.am-board__toggle{ margin-top:16px; padding:0; background:none; border:0; border-bottom:1px solid currentColor; font-family:var(--font-head); font-weight:700; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:#C9A24A; cursor:pointer; align-self:flex-start; }
+.am-board__toggle:hover, .am-board__toggle:focus-visible{ color:#fff; }

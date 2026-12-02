@@ -1176,6 +1176,7 @@
 				ctaEl.textContent = slide.ctaLabel;
 				section.classList.remove.apply( section.classList, layoutClasses );
 				section.classList.add( slide.layout );
+				syncCutToText();
 				imgEl.style.opacity = '1';
 				contentEl.style.opacity = '1';
 			}, 300 );
@@ -1186,6 +1187,27 @@
 			} );
 			current = index;
 		}
+
+		// Photo-left slides (z2): the diagonal cut follows where this slide's
+		// text actually starts, so the gap to the text stays the same on every
+		// slide and width. CSS falls back to an estimate if this never runs.
+		function syncCutToText() {
+			var left = Infinity;
+			[ eyebrowEl && eyebrowEl.parentNode, titleEl, descEl ].forEach( function ( el ) {
+				var r = el && el.getBoundingClientRect();
+				if ( r && r.width ) {
+					left = Math.min( left, r.left );
+				}
+			} );
+			if ( left === Infinity ) {
+				return;
+			}
+			var x = left - section.getBoundingClientRect().left;
+			section.style.setProperty( '--am-z2-text-x', Math.round( x ) + 'px' );
+		}
+
+		window.addEventListener( 'resize', syncCutToText );
+		syncCutToText();
 
 		function goTo( index, resetTimer ) {
 			renderSlide( index );
@@ -1432,3 +1454,15 @@
 		img.addEventListener( 'error', function () { mark( img ); } );
 	} );
 } )();
+
+/* Board member bios: "Read more" toggles the rest of a long bio. */
+document.addEventListener( 'click', function ( e ) {
+	var btn = e.target.closest && e.target.closest( '.am-board__toggle' );
+	if ( ! btn ) return;
+	var more = document.getElementById( btn.getAttribute( 'aria-controls' ) );
+	if ( ! more ) return;
+	var open = btn.getAttribute( 'aria-expanded' ) === 'true';
+	more.hidden = open;
+	btn.setAttribute( 'aria-expanded', open ? 'false' : 'true' );
+	btn.textContent = open ? 'Read more' : 'Read less';
+} );
