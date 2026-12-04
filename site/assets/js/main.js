@@ -1467,72 +1467,137 @@ document.addEventListener( 'click', function ( e ) {
 	btn.textContent = open ? 'Read more' : 'Read less';
 } );
 
-/* Spam protection: Cloudflare Turnstile on every form that posts to /api/form.
-   The site key comes from the TURNSTILE_SITE_KEY env var via /api/form?config=1, so no key lives in the code.
-   With no key configured, nothing is shown and the forms work as before. */
+/* Spam protection, built into the site (no outside service).
+   Each form that posts to /api/form gets a small "not a robot" check: the page fetches a signed puzzle from
+   /api/form?challenge=1, the browser solves it in the background (about a second), and the answer goes with the form
+   as _pow. The submit waits until the check is done, then sends itself. See api/form.js for the server side. */
 ( function () {
 	var forms = Array.prototype.slice.call( document.querySelectorAll( 'form[action="/api/form"]' ) );
-	if ( ! forms.length || ! window.fetch ) {
+	if ( ! forms.length ) {
 		return;
 	}
-	fetch( '/api/form?config=1' ).then( function ( r ) { return r.ok ? r.json() : {}; } ).then( function ( cfg ) {
-		var key = cfg && cfg.turnstileSiteKey;
-		if ( ! key ) {
-			return;
+	var MIN_MS = 3200;
+	var MAX_MS = 50 * 60 * 1000;
+	var hasCrypto = !! ( window.crypto && window.crypto.subtle && window.TextEncoder && window.fetch );
+
+	function zeroBits( bytes ) {
+		var n = 0;
+		for ( var i = 0; i < bytes.length; i++ ) {
+			if ( bytes[ i ] === 0 ) {
+				n += 8;
+				continue;
+			}
+			return n + Math.clz32( bytes[ i ] ) - 24;
 		}
-		window.amTurnstileReady = function () {
-			forms.forEach( function ( form ) {
-				var box = document.createElement( 'div' );
-				box.className = 'am-turnstile';
-				var submit = form.querySelector( '[type="submit"]' );
-				var anchor = submit && submit.parentNode !== form ? submit.parentNode : submit;
-				form.insertBefore( box, anchor && anchor.parentNode === form ? anchor : null );
-				var token = '';
-				var pending = false;
-				window.turnstile.render( box, {
-					sitekey: key,
-					appearance: 'interaction-only',
-					size: 'flexible',
-					callback: function ( t ) {
-						token = t;
-						var msg = form.querySelector( '.am-turnstile-msg' );
-						if ( msg ) {
-							msg.remove();
-						}
-						if ( pending ) {
-							pending = false;
-							if ( form.requestSubmit ) {
-								form.requestSubmit();
-							} else {
-								form.submit();
-							}
-						}
-					},
-					'expired-callback': function () { token = ''; },
-					'error-callback': function () { token = ''; }
-				} );
-				// Hold the submit until the check has passed, then send it automatically.
-				form.addEventListener( 'submit', function ( e ) {
-					if ( token ) {
-						return;
+		return n;
+	}
+
+	function solve( c ) {
+		var enc = new TextEncoder();
+		var prefix = c.salt + '.' + c.ts + '.';
+		var nonce = 0;
+		function step() {
+			var batch = [];
+			for ( var k = 0; k < 200; k++ ) {
+				batch.push( crypto.subtle.digest( 'SHA-256', enc.encode( prefix + ( nonce + k ) ) ) );
+			}
+			return Promise.all( batch ).then( function ( hashes ) {
+				for ( var j = 0; j < hashes.length; j++ ) {
+					if ( zeroBits( new Uint8Array( hashes[ j ] ) ) >= c.bits ) {
+						return [ c.salt, c.ts, c.bits, c.sig, nonce + j ].join( '.' );
 					}
-					e.preventDefault();
-					e.stopImmediatePropagation();
-					pending = true;
-					if ( ! form.querySelector( '.am-turnstile-msg' ) ) {
-						var p = document.createElement( 'p' );
-						p.className = 'am-turnstile-msg';
-						p.setAttribute( 'role', 'status' );
-						p.textContent = 'Checking you are not a robot. Your message will send in a moment.';
-						box.parentNode.insertBefore( p, box );
-					}
-				}, true );
+				}
+				nonce += 200;
+				return step();
 			} );
-		};
-		var s = document.createElement( 'script' );
-		s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=amTurnstileReady';
-		s.async = true;
-		s.defer = true;
-		document.head.appendChild( s );
-	} ).catch( function () {} );
+		}
+		return step();
+	}
+
+	forms.forEach( function ( form ) {
+		var box = document.createElement( 'div' );
+		box.className = 'am-human';
+		box.setAttribute( 'role', 'status' );
+		box.innerHTML = '<span class="am-human__icon" aria-hidden="true"></span><span class="am-human__text">Verify you are human</span>';
+		var text = box.querySelector( '.am-human__text' );
+		var submit = form.querySelector( '[type="submit"]' );
+		var anchor = submit && submit.parentNode !== form ? submit.parentNode : submit;
+		form.insertBefore( box, anchor && anchor.parentNode === form ? anchor : null );
+
+		var field = document.createElement( 'input' );
+		field.type = 'hidden';
+		field.name = '_pow';
+		form.appendChild( field );
+
+		var state = { answer: '', ts: 0, job: null, pending: false };
+
+		function setUi( mode, label ) {
+			box.className = 'am-human am-human--' + mode;
+			text.textContent = label;
+		}
+
+		function start() {
+			if ( state.job ) {
+				return state.job;
+			}
+			if ( ! hasCrypto ) {
+				setUi( 'error', 'Your browser cannot run the security check. Please email support@athenmarine.com.' );
+				return Promise.reject();
+			}
+			setUi( 'busy', 'Checking you are not a robot…' );
+			state.job = fetch( '/api/form?challenge=1', { cache: 'no-store' } )
+				.then( function ( r ) { return r.json(); } )
+				.then( function ( c ) {
+					return solve( c ).then( function ( answer ) {
+						var wait = Math.max( 0, Number( c.ts ) + MIN_MS - Date.now() );
+						return new Promise( function ( done ) {
+							setTimeout( function () {
+								state.answer = answer;
+								state.ts = Number( c.ts );
+								field.value = answer;
+								setUi( 'ok', 'Verified, you are not a robot' );
+								done();
+							}, wait );
+						} );
+					} );
+				} )
+				.catch( function () {
+					state.job = null;
+					setUi( 'error', 'Security check failed. Please check your connection and try again.' );
+					throw new Error( 'check failed' );
+				} );
+			return state.job;
+		}
+
+		form.addEventListener( 'focusin', start );
+		box.addEventListener( 'click', start );
+
+		// Hold the submit until the check is done (or redo it if the page sat open too long), then send it.
+		form.addEventListener( 'submit', function ( e ) {
+			if ( state.answer && Date.now() - state.ts < MAX_MS ) {
+				return;
+			}
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			if ( state.pending ) {
+				return;
+			}
+			if ( state.answer ) {
+				state.answer = '';
+				state.job = null;
+				field.value = '';
+			}
+			state.pending = true;
+			start().then( function () {
+				state.pending = false;
+				if ( form.requestSubmit ) {
+					form.requestSubmit();
+				} else {
+					form.submit();
+				}
+			}, function () {
+				state.pending = false;
+			} );
+		}, true );
+	} );
 } )();

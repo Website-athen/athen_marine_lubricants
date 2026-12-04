@@ -6595,8 +6595,14 @@ main [id]{ scroll-margin-top: 120px; }
 .am-board__toggle{ margin-top:16px; padding:0; background:none; border:0; border-bottom:1px solid currentColor; font-family:var(--font-head); font-weight:700; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:#C9A24A; cursor:pointer; align-self:flex-start; }
 .am-board__toggle:hover, .am-board__toggle:focus-visible{ color:#fff; }
 
-/* Spam protection: honeypot field hidden from people, and the Turnstile check above the submit button */
+/* Spam protection: honeypot field hidden from people, and the site's own "not a robot" check above the submit button */
 .am-hp{ position: absolute !important; left: -10000px !important; width: 1px; height: 1px; overflow: hidden; }
-.am-turnstile{ margin: 4px 0 12px; }
-.am-turnstile:empty{ margin: 0; }
-.am-turnstile-msg{ color: #E5383B; font-size: 14px; margin: 0 0 10px; }
+.am-human{ display: flex; align-items: center; gap: 10px; margin: 4px 0 14px; padding: 10px 14px; border: 1px solid #d6dcd9; border-radius: 6px; background: #f7f9f8; font-size: 14px; color: #33403b; cursor: pointer; width: 100%; box-sizing: border-box; }
+.am-human__icon{ flex: none; width: 18px; height: 18px; border: 2px solid #9aa7a2; border-radius: 4px; box-sizing: border-box; }
+.am-human--busy .am-human__icon{ border-radius: 50%; border-color: #c9d2ce; border-top-color: #0a7d4f; animation: am-human-spin .8s linear infinite; }
+.am-human--ok{ border-color: #0a7d4f; cursor: default; }
+.am-human--ok .am-human__icon{ border-color: #0a7d4f; background: #0a7d4f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") center/12px no-repeat; }
+.am-human--error{ border-color: #E5383B; color: #b3262a; }
+.am-blog-newsletter__form{ flex-wrap: wrap; }
+.am-blog-newsletter__form .am-human{ flex-basis: 100%; order: 3; margin: 8px 0 0; }
+@keyframes am-human-spin{ to{ transform: rotate(360deg); } }

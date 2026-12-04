@@ -3,9 +3,15 @@
 //   RESEND_API_KEY  required
 //   FORM_TO         optional, default support@athenmarine.com
 //   FORM_FROM       optional, default "Athen Marine Website <website@athenmarine.com>" (athenmarine.com is verified in Resend)
-//   TURNSTILE_SITE_KEY    Cloudflare Turnstile site key (public). Served to the pages by GET /api/form?config=1.
-//   TURNSTILE_SECRET_KEY  Cloudflare Turnstile secret key. When set, every POST must carry a valid Turnstile token.
-//                         When unset, the CAPTCHA check is skipped (the honeypot below still applies).
+//   FORM_SECRET     optional, signs the anti-spam challenges (falls back to a value derived from RESEND_API_KEY)
+//
+// Anti-spam (all built into the site, no outside service):
+//   1. GET /api/form?challenge=1 hands the page a signed proof-of-work puzzle. The browser solves it in the
+//      background (about a second of work) and posts the answer as _pow. Bots that post without running the page,
+//      or replay an old answer after an hour, are rejected.
+//   2. The puzzle carries its issue time, so forms sent less than 3 seconds after the page loaded are rejected.
+//   3. A hidden "website" field (honeypot): people never see it, bots that fill every input do.
+const crypto = require('crypto');
 const TITLES = {
   'request-quote': 'New Quote Request',
   contact: 'New Contact Enquiry',
@@ -14,28 +20,32 @@ const TITLES = {
 };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// Hidden "website" field: people never see it, bots that fill every input do.
 const HONEYPOT = 'website';
-// Fields that are spam checks, not part of the enquiry, so they are left out of the email.
-const SKIP = new Set([HONEYPOT, 'cf-turnstile-response']);
+const POW_BITS = 15;
+const MIN_MS = 3000;
+const MAX_MS = 60 * 60 * 1000;
+const secret = () => process.env.FORM_SECRET || crypto.createHash('sha256').update('am-form:' + (process.env.RESEND_API_KEY || 'dev')).digest('hex');
+const sign = (str) => crypto.createHmac('sha256', secret()).update(str).digest('hex');
+const zeroBits = (buf) => { let n = 0; for (const byte of buf) { if (byte === 0) { n += 8; continue; } n += Math.clz32(byte) - 24; break; } return n; };
 
-async function turnstileOk(token, ip) {
-  if (typeof token !== 'string' || !token || token.length > 2048) return false;
-  const params = new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY, response: token });
-  if (ip) params.set('remoteip', ip);
-  try {
-    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: params });
-    const data = await r.json();
-    return data.success === true;
-  } catch (e) {
-    return false;
-  }
+function powOk(answer) {
+  const m = /^([a-f0-9]{32})\.(\d{13})\.(\d{1,2})\.([a-f0-9]{64})\.(\d{1,10})$/.exec(typeof answer === 'string' ? answer : '');
+  if (!m) return 'missing';
+  const [, salt, ts, bits, sig, nonce] = m;
+  const expected = sign(`${salt}.${ts}.${bits}`);
+  if (Number(bits) < POW_BITS || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return 'bad';
+  const age = Date.now() - Number(ts);
+  if (age < MIN_MS) return 'fast';
+  if (age > MAX_MS) return 'old';
+  return zeroBits(crypto.createHash('sha256').update(`${salt}.${ts}.${nonce}`).digest()) >= Number(bits) ? '' : 'bad';
 }
 
 module.exports = async (req, res) => {
-  if (req.method === 'GET' && req.query && req.query.config) {
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    return res.status(200).json({ turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || '' });
+  if (req.method === 'GET' && req.query && req.query.challenge) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const ts = String(Date.now());
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({ salt, ts, bits: POW_BITS, sig: sign(`${salt}.${ts}.${POW_BITS}`) });
   }
   if (req.method !== 'POST') return res.status(405).send('Method not allowed');
   const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -47,18 +57,16 @@ module.exports = async (req, res) => {
     res.writeHead(303, { Location: next });
     return res.end();
   }
-  if (process.env.TURNSTILE_SECRET_KEY) {
-    const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    if (!(await turnstileOk(body['cf-turnstile-response'], ip))) {
-      return res.status(400).send('Sorry, we could not verify that you are human. Please go back, wait a moment for the security check to finish, and send the form again.');
-    }
-  }
+  const pow = powOk(body._pow);
+  if (pow === 'fast') return res.status(400).send('That was sent a little too quickly. Please go back, wait a few seconds and send the form again.');
+  if (pow === 'old') return res.status(400).send('This page was open for too long. Please go back, refresh the page and send the form again.');
+  if (pow) return res.status(400).send('Sorry, we could not verify that you are human. Please go back, refresh the page and send the form again.');
   // Number fields can be bypassed by bots posting directly; keep them numeric.
   if (body.vessel_count && !/^\d{1,5}$/.test(String(body.vessel_count).trim())) {
     return res.status(400).send('Please enter the number of vessels as a number.');
   }
 
-  const fields = Object.entries(body).filter(([k, v]) => !k.startsWith('_') && !SKIP.has(k) && !/nonce$/i.test(k) && v !== '');
+  const fields = Object.entries(body).filter(([k, v]) => !k.startsWith('_') && k !== HONEYPOT && !/nonce$/i.test(k) && v !== '');
   const email = String(body.email || '');
   const isCareers = form === 'careers';
   // Careers applications go to HR (env CAREERS_TO overrides); every other form goes to FORM_TO.
