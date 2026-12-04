@@ -1551,6 +1551,17 @@ document.addEventListener( 'click', function ( e ) {
 		var powField = hidden( form, '_pow' );
 		var csigField = hidden( form, '_csig' );
 		var codeField = hidden( form, '_code' );
+		var hxField = hidden( form, '_hx' );
+		// Human-behaviour signals for the server's spam score: key presses, mouse/touch, and time since first interaction.
+		var hx = { keys: 0, pointers: 0, first: 0 };
+		function touched() {
+			if ( ! hx.first ) {
+				hx.first = Date.now();
+			}
+		}
+		form.addEventListener( 'keydown', function () { hx.keys++; touched(); }, true );
+		form.addEventListener( 'pointerdown', function () { hx.pointers++; touched(); }, true );
+		form.addEventListener( 'touchstart', function () { hx.pointers++; touched(); }, { capture: true, passive: true } );
 		var state = { c: null, answer: '', job: null, busy: false, checked: false };
 
 		function say( mode, msg ) {
@@ -1625,6 +1636,7 @@ document.addEventListener( 'click', function ( e ) {
 
 		// Check everything before the form leaves the page; only then let it send (with the careers CV step etc.).
 		form.addEventListener( 'submit', function ( e ) {
+			hxField.value = [ hx.keys, hx.pointers, hx.first ? Date.now() - hx.first : 0 ].join( '.' );
 			if ( state.checked && state.answer && Date.now() - Number( state.c.ts ) < MAX_MS ) {
 				return;
 			}
