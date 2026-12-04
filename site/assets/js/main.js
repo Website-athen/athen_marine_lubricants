@@ -1466,3 +1466,73 @@ document.addEventListener( 'click', function ( e ) {
 	btn.setAttribute( 'aria-expanded', open ? 'false' : 'true' );
 	btn.textContent = open ? 'Read more' : 'Read less';
 } );
+
+/* Spam protection: Cloudflare Turnstile on every form that posts to /api/form.
+   The site key comes from the TURNSTILE_SITE_KEY env var via /api/form?config=1, so no key lives in the code.
+   With no key configured, nothing is shown and the forms work as before. */
+( function () {
+	var forms = Array.prototype.slice.call( document.querySelectorAll( 'form[action="/api/form"]' ) );
+	if ( ! forms.length || ! window.fetch ) {
+		return;
+	}
+	fetch( '/api/form?config=1' ).then( function ( r ) { return r.ok ? r.json() : {}; } ).then( function ( cfg ) {
+		var key = cfg && cfg.turnstileSiteKey;
+		if ( ! key ) {
+			return;
+		}
+		window.amTurnstileReady = function () {
+			forms.forEach( function ( form ) {
+				var box = document.createElement( 'div' );
+				box.className = 'am-turnstile';
+				var submit = form.querySelector( '[type="submit"]' );
+				var anchor = submit && submit.parentNode !== form ? submit.parentNode : submit;
+				form.insertBefore( box, anchor && anchor.parentNode === form ? anchor : null );
+				var token = '';
+				var pending = false;
+				window.turnstile.render( box, {
+					sitekey: key,
+					appearance: 'interaction-only',
+					size: 'flexible',
+					callback: function ( t ) {
+						token = t;
+						var msg = form.querySelector( '.am-turnstile-msg' );
+						if ( msg ) {
+							msg.remove();
+						}
+						if ( pending ) {
+							pending = false;
+							if ( form.requestSubmit ) {
+								form.requestSubmit();
+							} else {
+								form.submit();
+							}
+						}
+					},
+					'expired-callback': function () { token = ''; },
+					'error-callback': function () { token = ''; }
+				} );
+				// Hold the submit until the check has passed, then send it automatically.
+				form.addEventListener( 'submit', function ( e ) {
+					if ( token ) {
+						return;
+					}
+					e.preventDefault();
+					e.stopImmediatePropagation();
+					pending = true;
+					if ( ! form.querySelector( '.am-turnstile-msg' ) ) {
+						var p = document.createElement( 'p' );
+						p.className = 'am-turnstile-msg';
+						p.setAttribute( 'role', 'status' );
+						p.textContent = 'Checking you are not a robot. Your message will send in a moment.';
+						box.parentNode.insertBefore( p, box );
+					}
+				}, true );
+			} );
+		};
+		var s = document.createElement( 'script' );
+		s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=amTurnstileReady';
+		s.async = true;
+		s.defer = true;
+		document.head.appendChild( s );
+	} ).catch( function () {} );
+} )();

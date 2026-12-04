@@ -6594,3 +6594,9 @@ main [id]{ scroll-margin-top: 120px; }
 /* Board bios: long bios show a short lead with a Read more toggle */
 .am-board__toggle{ margin-top:16px; padding:0; background:none; border:0; border-bottom:1px solid currentColor; font-family:var(--font-head); font-weight:700; font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:#C9A24A; cursor:pointer; align-self:flex-start; }
 .am-board__toggle:hover, .am-board__toggle:focus-visible{ color:#fff; }
+
+/* Spam protection: honeypot field hidden from people, and the Turnstile check above the submit button */
+.am-hp{ position: absolute !important; left: -10000px !important; width: 1px; height: 1px; overflow: hidden; }
+.am-turnstile{ margin: 4px 0 12px; }
+.am-turnstile:empty{ margin: 0; }
+.am-turnstile-msg{ color: #E5383B; font-size: 14px; margin: 0 0 10px; }
