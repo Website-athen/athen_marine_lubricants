@@ -1467,10 +1467,12 @@ document.addEventListener( 'click', function ( e ) {
 	btn.textContent = open ? 'Read more' : 'Read less';
 } );
 
-/* Spam protection, built into the site (no outside service).
-   Each form that posts to /api/form gets a small "not a robot" check: the page fetches a signed puzzle from
-   /api/form?challenge=1, the browser solves it in the background (about a second), and the answer goes with the form
-   as _pow. The submit waits until the check is done, then sends itself. See api/form.js for the server side. */
+/* Spam protection, built into the site (no outside service). See api/form.js for the server side.
+   Each form that posts to /api/form gets:
+   - a picture code to type in, drawn by our server as strokes (not text a bot can read from the page);
+   - a background "not a robot" puzzle the browser solves (about a second);
+   - checks before sending: the code, the email address (real domain, not ours) and no links in any field.
+   Problems are shown next to the form, so nothing typed is lost. */
 ( function () {
 	var forms = Array.prototype.slice.call( document.querySelectorAll( 'form[action="/api/form"]' ) );
 	if ( ! forms.length ) {
@@ -1478,7 +1480,13 @@ document.addEventListener( 'click', function ( e ) {
 	}
 	var MIN_MS = 3200;
 	var MAX_MS = 50 * 60 * 1000;
-	var hasCrypto = !! ( window.crypto && window.crypto.subtle && window.TextEncoder && window.fetch );
+	var LINK = /(https?:\/\/|www\.|<a\s|\[url|\[link|href=)/i;
+	var EMAIL_MSG = {
+		invalid: 'Please enter a valid email address.',
+		own: 'Please use your own company email address, not an athenmarine.com address.',
+		missing: 'That email address does not seem to exist. Please check it.'
+	};
+	var hasCrypto = !! ( window.crypto && window.crypto.subtle && window.TextEncoder && window.fetch && window.Promise );
 
 	function zeroBits( bytes ) {
 		var n = 0;
@@ -1514,48 +1522,69 @@ document.addEventListener( 'click', function ( e ) {
 		return step();
 	}
 
+	function hidden( form, name ) {
+		var el = document.createElement( 'input' );
+		el.type = 'hidden';
+		el.name = name;
+		form.appendChild( el );
+		return el;
+	}
+
 	forms.forEach( function ( form ) {
 		var box = document.createElement( 'div' );
 		box.className = 'am-human';
-		box.setAttribute( 'role', 'status' );
-		box.innerHTML = '<span class="am-human__icon" aria-hidden="true"></span><span class="am-human__text">Verify you are human</span>';
+		box.innerHTML =
+			'<div class="am-human__row">' +
+				'<img class="am-human__img" alt="Security code: type the letters and numbers shown" width="180" height="56">' +
+				'<button type="button" class="am-human__refresh" aria-label="Show a new code" title="Show a new code">&#8635;</button>' +
+				'<input type="text" class="am-human__input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Type the code *" aria-label="Type the security code shown">' +
+			'</div>' +
+			'<p class="am-human__status" role="status"><span class="am-human__icon" aria-hidden="true"></span><span class="am-human__text">Loading security check…</span></p>';
+		var img = box.querySelector( '.am-human__img' );
+		var input = box.querySelector( '.am-human__input' );
 		var text = box.querySelector( '.am-human__text' );
+		var status = box.querySelector( '.am-human__status' );
 		var submit = form.querySelector( '[type="submit"]' );
 		var anchor = submit && submit.parentNode !== form ? submit.parentNode : submit;
 		form.insertBefore( box, anchor && anchor.parentNode === form ? anchor : null );
 
-		var field = document.createElement( 'input' );
-		field.type = 'hidden';
-		field.name = '_pow';
-		form.appendChild( field );
+		var powField = hidden( form, '_pow' );
+		var csigField = hidden( form, '_csig' );
+		var codeField = hidden( form, '_code' );
+		var state = { c: null, answer: '', job: null, busy: false, checked: false };
 
-		var state = { answer: '', ts: 0, job: null, pending: false };
-
-		function setUi( mode, label ) {
-			box.className = 'am-human am-human--' + mode;
-			text.textContent = label;
+		function say( mode, msg ) {
+			status.className = 'am-human__status am-human__status--' + mode;
+			text.textContent = msg;
 		}
 
-		function start() {
-			if ( state.job ) {
-				return state.job;
-			}
+		function load() {
 			if ( ! hasCrypto ) {
-				setUi( 'error', 'Your browser cannot run the security check. Please email support@athenmarine.com.' );
+				say( 'error', 'Your browser cannot run the security check. Please email support@athenmarine.com.' );
 				return Promise.reject();
 			}
-			setUi( 'busy', 'Checking you are not a robot…' );
+			state.answer = '';
+			state.checked = false;
+			powField.value = '';
+			input.value = '';
+			say( 'busy', 'Checking you are not a robot…' );
 			state.job = fetch( '/api/form?challenge=1', { cache: 'no-store' } )
 				.then( function ( r ) { return r.json(); } )
 				.then( function ( c ) {
+					state.c = c;
+					img.src = c.image;
+					input.maxLength = c.length || 5;
+					csigField.value = c.csig;
 					return solve( c ).then( function ( answer ) {
 						var wait = Math.max( 0, Number( c.ts ) + MIN_MS - Date.now() );
 						return new Promise( function ( done ) {
 							setTimeout( function () {
+								if ( state.c !== c ) {
+									return;
+								}
 								state.answer = answer;
-								state.ts = Number( c.ts );
-								field.value = answer;
-								setUi( 'ok', 'Verified, you are not a robot' );
+								powField.value = answer;
+								say( 'ok', 'Not a robot check passed. Now type the code shown.' );
 								done();
 							}, wait );
 						} );
@@ -1563,40 +1592,89 @@ document.addEventListener( 'click', function ( e ) {
 				} )
 				.catch( function () {
 					state.job = null;
-					setUi( 'error', 'Security check failed. Please check your connection and try again.' );
+					say( 'error', 'Security check could not load. Please check your connection and click ↻.' );
 					throw new Error( 'check failed' );
 				} );
 			return state.job;
 		}
 
-		form.addEventListener( 'focusin', start );
-		box.addEventListener( 'click', start );
+		load().catch( function () {} );
+		box.querySelector( '.am-human__refresh' ).addEventListener( 'click', function () {
+			load().catch( function () {} );
+		} );
+		input.addEventListener( 'input', function () {
+			input.value = input.value.toUpperCase().replace( /[^A-Z0-9]/g, '' );
+			state.checked = false;
+			box.classList.remove( 'am-human--bad' );
+		} );
+		input.addEventListener( 'keydown', function ( e ) {
+			if ( e.key === 'Enter' ) {
+				e.preventDefault();
+				if ( submit ) {
+					submit.click();
+				}
+			}
+		} );
 
-		// Hold the submit until the check is done (or redo it if the page sat open too long), then send it.
+		function fail( msg, el ) {
+			say( 'error', msg );
+			if ( el ) {
+				el.focus();
+			}
+		}
+
+		// Check everything before the form leaves the page; only then let it send (with the careers CV step etc.).
 		form.addEventListener( 'submit', function ( e ) {
-			if ( state.answer && Date.now() - state.ts < MAX_MS ) {
+			if ( state.checked && state.answer && Date.now() - Number( state.c.ts ) < MAX_MS ) {
 				return;
 			}
 			e.preventDefault();
 			e.stopImmediatePropagation();
-			if ( state.pending ) {
+			if ( state.busy ) {
 				return;
 			}
-			if ( state.answer ) {
-				state.answer = '';
-				state.job = null;
-				field.value = '';
+			var fields = form.querySelectorAll( 'input, textarea' );
+			for ( var i = 0; i < fields.length; i++ ) {
+				var f = fields[ i ];
+				if ( f.name && f.name.charAt( 0 ) !== '_' && f.type !== 'hidden' && f.type !== 'file' && LINK.test( f.value ) ) {
+					return fail( 'For security, links are not allowed. Please remove any web addresses.', f );
+				}
 			}
-			state.pending = true;
-			start().then( function () {
-				state.pending = false;
+			if ( state.c && Date.now() - Number( state.c.ts ) >= MAX_MS ) {
+				load().catch( function () {} );
+				return fail( 'The code expired because the page was open a long time. Please type the new code.', input );
+			}
+			var code = input.value.trim();
+			if ( ! code ) {
+				return fail( 'Please type the code shown in the picture.', input );
+			}
+			var emailEl = form.querySelector( 'input[name="email"]' );
+			state.busy = true;
+			say( 'busy', 'Checking…' );
+			Promise.resolve( state.job ).then( function () {
+				return fetch( '/api/form?code=' + encodeURIComponent( code ) + '&c=' + encodeURIComponent( state.c.salt + '.' + state.c.ts + '.' + state.c.csig ) +
+					'&email=' + encodeURIComponent( emailEl ? emailEl.value : '' ), { cache: 'no-store' } );
+			} ).then( function ( r ) { return r.json(); } ).then( function ( res ) {
+				state.busy = false;
+				if ( ! res.ok ) {
+					box.classList.add( 'am-human--bad' );
+					load().catch( function () {} );
+					return fail( 'That code did not match. Here is a new one, please try again.', input );
+				}
+				if ( res.email ) {
+					return fail( EMAIL_MSG[ res.email ] || EMAIL_MSG.invalid, emailEl );
+				}
+				codeField.value = code;
+				state.checked = true;
+				say( 'ok', 'Verified. Sending…' );
 				if ( form.requestSubmit ) {
 					form.requestSubmit();
 				} else {
 					form.submit();
 				}
-			}, function () {
-				state.pending = false;
+			} ).catch( function () {
+				state.busy = false;
+				fail( 'Security check failed. Please check your connection and try again.' );
 			} );
 		}, true );
 	} );
