@@ -36,12 +36,12 @@ get_header();
 				<span class="am-dlv-stat-card__num">200+</span>
 			</div>
 			<div class="am-dlv-stat-card">
-				<span class="am-dlv-stat-card__label"><?php esc_html_e( 'Global Offices', 'athen-marine' ); ?></span>
-				<span class="am-dlv-stat-card__num">04</span>
+				<span class="am-dlv-stat-card__label"><?php esc_html_e( 'Blending Locations', 'athen-marine' ); ?></span>
+				<span class="am-dlv-stat-card__num">5</span>
 			</div>
 			<div class="am-dlv-stat-card">
-				<span class="am-dlv-stat-card__label"><?php esc_html_e( 'Team Members', 'athen-marine' ); ?></span>
-				<span class="am-dlv-stat-card__num">100+</span>
+				<span class="am-dlv-stat-card__label"><?php esc_html_e( 'Global Offices', 'athen-marine' ); ?></span>
+				<span class="am-dlv-stat-card__num">04</span>
 			</div>
 		</div>
 	</section>
