@@ -14,8 +14,8 @@ Athen Marine
 
  Countries Served 20+
  Ports Covered 200+
+ Blending Locations 5
  Global Offices 04
- Team Members 100+
 
 ## Trusted Across Every Ocean
 
