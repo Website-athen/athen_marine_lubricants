@@ -33,11 +33,11 @@ Countries Served
 200+
 Ports Covered
 
+5
+Blending Locations
+
 04
 Global Offices
-
-75+
-Direct and Indirect Staffs
 
  Smart Product Finder
 

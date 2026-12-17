@@ -80,13 +80,13 @@ get_header();
 		</div>
 		<div class="am-stat">
 			<div class="am-stat__dot"></div>
-			<div class="am-stat__num">04</div>
-			<div class="am-stat__label"><?php esc_html_e( 'Global Offices', 'athen-marine' ); ?></div>
+			<div class="am-stat__num">5</div>
+			<div class="am-stat__label"><?php esc_html_e( 'Blending Locations', 'athen-marine' ); ?></div>
 		</div>
 		<div class="am-stat">
 			<div class="am-stat__dot"></div>
-			<div class="am-stat__num">75+</div>
-			<div class="am-stat__label"><?php esc_html_e( 'Direct and Indirect Staffs', 'athen-marine' ); ?></div>
+			<div class="am-stat__num">04</div>
+			<div class="am-stat__label"><?php esc_html_e( 'Global Offices', 'athen-marine' ); ?></div>
 		</div>
 	</section>
 	</div>
