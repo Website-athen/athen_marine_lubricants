@@ -6615,3 +6615,9 @@ main [id]{ scroll-margin-top: 120px; }
 .am-blog-newsletter__form{ flex-wrap: wrap; }
 .am-blog-newsletter__form .am-human{ flex-basis: 100%; order: 3; margin: 8px 0 0; }
 @keyframes am-human-spin{ to{ transform: rotate(360deg); } }
+
+/* CHRISTMAS LOGO (seasonal): shows the Santa hat logo in the header on every page.
+   Slightly taller than the normal logo so the hat adds height instead of shrinking the logo.
+   To go back to the normal logo, delete this block. */
+.am-logo__img{ content: url("images/logo-christmas.png"); height: 78px; }
+@media (max-width: 768px){ .am-logo__img{ height: 57px; max-height: 57px; } }
